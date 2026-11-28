@@ -1,0 +1,95 @@
+name: On Main Merge
+
+on:
+  push:
+    branches: ['main']
+    paths:
+      - 'src/**'
+      - 'action.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'rollup.config.ts'
+      - 'tsconfig.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Setup Node.js
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Check format
+        run: npm run format:check
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Test
+        run: npm run test
+      - name: Bundle
+        run: npm run package
+
+      - name: Check whether this commit is already released
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          existing="$(git tag --contains "$GITHUB_SHA" | grep -E '^[0-9]{4}\.([1-9]|1[0-2])\.(0|[1-9][0-9]*)$' | head -n1 || true)"
+          if [ -z "$existing" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "skip_tag=false" >> "$GITHUB_OUTPUT"
+          elif gh release view "$existing" > /dev/null 2>&1; then
+            echo "::notice::$GITHUB_SHA is already released in $existing. Skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Tag $existing exists for $GITHUB_SHA but has no release. Creating the release only."
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "skip_tag=true" >> "$GITHUB_OUTPUT"
+            echo "version=$existing" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Commit dist onto a release-only commit
+        if:
+          steps.guard.outputs.skip == 'false' && steps.guard.outputs.skip_tag !=
+          'true'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout --detach
+          git add --force dist/
+          git commit --message "release: build dist for ${GITHUB_SHA}"
+      - name: Tag release with CalVer
+        if:
+          steps.guard.outputs.skip == 'false' && steps.guard.outputs.skip_tag !=
+          'true'
+        id: calver
+        uses: ./
+      - name: Create GitHub Release
+        if: steps.guard.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION:
+            ${{ steps.calver.outputs.nextVersion || steps.guard.outputs.version
+            }}
+        run:
+          gh release create "$VERSION" --title "$VERSION" --generate-notes
+          --verify-tag

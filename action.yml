@@ -1,0 +1,37 @@
+name: 'CalVer Action @anthonygrimes'
+description:
+  'An opinionated git tagging action using calendar versioning in the
+  YYYY.MM.MICRO format'
+author: 'anthonygrimes'
+
+branding:
+  icon: 'tag'
+  color: 'green'
+
+inputs:
+  prefix:
+    description:
+      'Text placed before the version in tag names (e.g. "v" gives v2025.2.0).
+      Only tags starting with this prefix are considered.'
+    required: false
+    default: ''
+
+outputs:
+  currentVersion:
+    description:
+      'The latest CalVer version that existed before this commit was tagged,
+      without the prefix. Empty when there was none.'
+  currentVersionPrefixed:
+    description:
+      'currentVersion with the prefix, i.e. the full tag name. Empty when there
+      was none.'
+  nextVersion:
+    description:
+      'The CalVer version for this commit, without the prefix: either newly
+      created, or an existing CalVer tag already pointing at HEAD.'
+  nextVersionPrefixed:
+    description: 'nextVersion with the prefix, i.e. the full tag name.'
+
+runs:
+  using: 'node24'
+  main: 'dist/index.js'
