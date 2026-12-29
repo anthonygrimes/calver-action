@@ -19,10 +19,8 @@ The following inputs are available:
 | -------- | ------ | ------- | ------------------------------------------------------------------------ |
 | `prefix` | String | `''`    | Text placed before the version in tag names (e.g. `v` gives `v2025.2.0`) |
 
-> [!Warning] If prefix is supplied, then exist tags with a different prefix (or
-> none) are ignored during this actions execution for determining the latest
-> version, therefore several prefixes can be versioned independently in the same
-> repository if that is desired.
+> [!Warning] 
+> If prefix is supplied, then existing tags with a different prefix (or none) are ignored during this actions execution for determining the latest version, therefore several prefixes can be versioned independently in the same repository if that is desired.
 
 ## Outputs
 
